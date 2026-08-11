@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conflict Management Game</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px;
+      background: #f4f6f8;
+      color: #1f2933;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .game-container {
+      width: min(900px, 100%);
+      margin: auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.8rem;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      color: #52606d;
+    }
+
+    .dashboard {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+      padding: 14px 16px;
+      background: #ffffff;
+      border: 1px solid #d5dbe1;
+      border-radius: 8px 8px 0 0;
+    }
+
+    .stat {
+      font-weight: bold;
+    }
+
+    .stat span {
+      color: #1769aa;
+    }
+
+    button {
+      border: 0;
+      border-radius: 5px;
+      padding: 10px 16px;
+      background: #1769aa;
+      color: white;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #0d568e;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #f5b700;
+      outline-offset: 2px;
+    }
+
+    #gameArea {
+      position: relative;
+      height: 520px;
+      overflow: hidden;
+      background:
+        linear-gradient(
+          135deg,
+          rgba(23, 105, 170, 0.04) 25%,
+          transparent 25%
+        ) 0 0 / 28px 28px,
+        #ffffff;
+      border: 1px solid #d5dbe1;
+      border-top: 0;
+      border-radius: 0 0 8px 8px;
+    }
+
+    .target {
+      position: absolute;
+      min-width: 105px;
+      max-width: 190px;
+      padding: 11px 14px;
+      border: 2px solid #1769aa;
+      border-radius: 999px;
+      background: #eaf4fb;
+      color: #12344d;
+      font-size: 0.85rem;
+      font-weight: bold;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      transform: translate(-50%, -50%);
+      transition: transform 0.15s, background 0.15s;
+    }
+
+    /* All targets use the same colour, whether correct or incorrect. */
+    .target:hover {
+      background: #d6ebf8;
+      transform: translate(-50%, -50%) scale(1.05);
+    }
+
+    .game-message {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: #52606d;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .game-message.hidden,
+    .game-over.hidden {
+      display: none;
+    }
+
+    .game-over {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.94);
+      text-align: center;
+    }
+
+    .game-over-card {
+      padding: 28px;
+    }
+
+    .game-over h2 {
+      margin: 0 0 10px;
+    }
+
+    .final-score {
+      margin: 0 0 20px;
+      font-size: 1.25rem;
+      font-weight: bold;
+    }
+
+    .legend {
+      margin-top: 12px;
+      color: #52606d;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="game-container">
+    <h1>Conflict Management</h1>
+
+    <p class="subtitle">
+      Click the conflict management approaches. Correct approaches add points;
+      incorrect approaches subtract points.
+    </p>
+
+    <section class="dashboard" aria-label="Game information">
+      <div class="stat">Score: <span id="score">0</span></div>
+      <div class="stat">Time: <span id="time">30</span>s</div>
+      <button id="startButton" type="button">Start Game</button>
+    </section>
+
+    <section id="gameArea" aria-label="Conflict management game area">
+      <div id="message" class="game-message">
+        Press “Start Game” to begin.
+      </div>
+
+      <div id="gameOver" class="game-over hidden">
+        <div class="game-over-card">
+          <h2>Game Over</h2>
+
+          <p class="final-score">
+            Final score: <span id="finalScore">0</span>
+          </p>
+
+          <button id="restartButton" type="button">
+            Play Again
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <p class="legend">
+      Correct approach: +10 points &nbsp; | &nbsp; Incorrect approach: −5 points
+    </p>
+  </main>
+
+  <script>
+    const gameArea = document.getElementById("gameArea");
+    const scoreDisplay = document.getElementById("score");
+    const timeDisplay = document.getElementById("time");
+    const startButton = document.getElementById("startButton");
+    const restartButton = document.getElementById("restartButton");
+    const message = document.getElementById("message");
+    const gameOverScreen = document.getElementById("gameOver");
+    const finalScoreDisplay = document.getElementById("finalScore");
+
+    /*
+      Correct options:
+      Mediation
+      Arbitration
+      Conciliation
+      Negotiation
+      Litigation
+
+      Incorrect options added:
+      Blaming
+      Retaliation
+      Escalation
+      Avoiding Communication
+      Public Shaming
+    */
+    const options = [
+      { text: "Mediation", correct: true, points: 10 },
+      { text: "Arbitration", correct: true, points: 10 },
+      { text: "Conciliation", correct: true, points: 10 },
+      { text: "Negotiation", correct: true, points: 10 },
+      { text: "Litigation", correct: true, points: 10 },
+
+      { text: "Blaming", correct: false, points: -5 },
+      { text: "Retaliation", correct: false, points: -5 },
+      { text: "Escalation", correct: false, points: -5 },
+      { text: "Avoiding Communication", correct: false, points: -5 },
+      { text: "Public Shaming", correct: false, points: -5 }
+    ];
+
+    let score = 0;
+    let timeLeft = 30;
+    let gameRunning = false;
+    let timerId = null;
+    let spawnId = null;
+    let animationId = null;
+    let targets = [];
+
+    function updateDashboard() {
+      scoreDisplay.textContent = score;
+      timeDisplay.textContent = timeLeft;
+    }
+
+    function randomNumber(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function createTarget() {
+      if (!gameRunning) return;
+
+      const option = options[
+        Math.floor(Math.random() * options.length)
+      ];
+
+      const target = document.createElement("button");
+      target.type = "button";
+      target.className = "target";
+      target.textContent = option.text;
+      target.setAttribute(
+        "aria-label",
+        `Conflict management option: ${option.text}`
+      );
+
+      const targetData = {
+        element: target,
+        option: option,
+        x: randomNumber(100, gameArea.clientWidth - 100),
+        y: randomNumber(60, gameArea.clientHeight - 60),
+        dx: randomNumber(-0.75, 0.75),
+        dy: randomNumber(-0.75, 0.75)
+      };
+
+      target.style.left = `${targetData.x}px`;
+      target.style.top = `${targetData.y}px`;
+
+      target.addEventListener("click", () => {
+        if (!gameRunning) return;
+
+        score += targetData.option.points;
+        updateDashboard();
+
+        target.remove();
+        targets = targets.filter(item => item !== targetData);
+      });
+
+      gameArea.appendChild(target);
+      targets.push(targetData);
+
+      // Prevent too many targets from appearing at once.
+      if (targets.length > 12) {
+        const oldestTarget = targets.shift();
+        oldestTarget.element.remove();
+      }
+    }
+
+    function moveTargets() {
+      if (!gameRunning) return;
+
+      const width = gameArea.clientWidth;
+      const height = gameArea.clientHeight;
+
+      targets.forEach(target => {
+        const targetWidth = target.element.offsetWidth;
+        const targetHeight = target.element.offsetHeight;
+
+        target.x += target.dx;
+        target.y += target.dy;
+
+        const minX = targetWidth / 2;
+        const maxX = width - targetWidth / 2;
+        const minY = targetHeight / 2;
+        const maxY = height - targetHeight / 2;
+
+        if (target.x <= minX || target.x >= maxX) {
+          target.dx *= -1;
+        }
+
+        if (target.y <= minY || target.y >= maxY) {
+          target.dy *= -1;
+        }
+
+        target.x = Math.max(minX, Math.min(maxX, target.x));
+        target.y = Math.max(minY, Math.min(maxY, target.y));
+
+        target.element.style.left = `${target.x}px`;
+        target.element.style.top = `${target.y}px`;
+      });
+
+      animationId = requestAnimationFrame(moveTargets);
+    }
+
+    function clearTargets() {
+      targets.forEach(target => target.element.remove());
+      targets = [];
+    }
+
+    function endGame() {
+      gameRunning = false;
+
+      clearInterval(timerId);
+      clearInterval(spawnId);
+      cancelAnimationFrame(animationId);
+
+      clearTargets();
+
+      finalScoreDisplay.textContent = score;
+      gameOverScreen.classList.remove("hidden");
+      startButton.textContent = "Start Game";
+    }
+
+    function startGame() {
+      clearInterval(timerId);
+      clearInterval(spawnId);
+      cancelAnimationFrame(animationId);
+      clearTargets();
+
+      score = 0;
+      timeLeft = 30;
+      gameRunning = true;
+
+      updateDashboard();
+      message.classList.add("hidden");
+      gameOverScreen.classList.add("hidden");
+      startButton.textContent = "Restart Game";
+
+      // Add initial targets.
+      for (let i = 0; i < 5; i++) {
+        createTarget();
+      }
+
+      // Continue generating targets during the game.
+      spawnId = setInterval(createTarget, 850);
+
+      // Countdown timer.
+      timerId = setInterval(() => {
+        timeLeft--;
+        updateDashboard();
+
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+
+      animationId = requestAnimationFrame(moveTargets);
+    }
+
+    startButton.addEventListener("click", startGame);
+    restartButton.addEventListener("click", startGame);
+
+    updateDashboard();
+  </script>
+</body>
+</html>
